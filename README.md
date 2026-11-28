@@ -32,9 +32,9 @@ Start the outbox scheduler in a second terminal:
 uv run celery -A app.workers.celery_app.celery_app beat --loglevel=INFO
 ```
 
-The local configuration uses private local file storage and an in-memory vector adapter. Set `AWS_*`, `PINECONE_*`, and production database settings for deployed environments.
+The local configuration stores PDFs in private local file storage and vectors in a persistent FAISS index at `storage/faiss/research-paper.index`. Set `VECTOR_STORE=pinecone` to use the Pinecone adapter instead. Set `AWS_*`, `PINECONE_*`, and production database settings for deployed environments.
 Install the real BGE embedding runtime with `uv sync --extra dev --extra embeddings`; deploy with `APP_ENV` set to a non-local value to use it instead of the deterministic local adapter.
-The Pinecone index must already exist with dimension `384` and cosine metric.
+FAISS normalizes vectors and uses inner product for cosine similarity. Its index and metadata are stored together locally. The Pinecone index must already exist with the configured embedding dimension and cosine metric.
 
 ## API
 
@@ -48,7 +48,7 @@ The Pinecone index must already exist with dimension `384` and cosine metric.
 
 For local ownership boundaries, pass `X-User-ID` as a UUID. This header is only a development tenant selector, not authentication; do not expose the API publicly until real authentication is added.
 
-The local adapter uses deterministic placeholder embeddings and an in-memory vector index. It is for local workflow checks only; production ingestion requires the configured embedding model and Pinecone.
+Local embeddings remain deterministic placeholders for workflow testing; install the embeddings extra and configure a real model before evaluating search relevance.
 
 ## Tests
 

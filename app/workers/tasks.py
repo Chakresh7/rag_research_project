@@ -12,7 +12,8 @@ from app.db.database import engine
 from app.db.models import Document, DocumentStatus, IngestionJob, JobStatus
 from app.ingestion.embedding_service import DeterministicEmbeddingAdapter, SentenceTransformerEmbeddingAdapter
 from app.ingestion.pipeline import UnsupportedPDFError, run_ingestion
-from app.services.pinecone_service import InMemoryVectorAdapter, PineconeAdapter
+from app.services.faiss_service import FaissVectorAdapter
+from app.services.pinecone_service import PineconeAdapter
 from app.services.storage_service import get_storage
 from app.workers.celery_app import celery_app
 
@@ -32,10 +33,11 @@ def get_embedding_adapter():
 
 def get_vector_adapter():
     settings = get_settings()
+    vector_store = settings.vector_store or ("faiss" if settings.app_env == "local" else "pinecone")
+    if vector_store == "faiss":
+        return FaissVectorAdapter(settings.faiss_index_path, settings.embedding_dimension)
     if not settings.pinecone_api_key:
-        if settings.app_env == "local":
-            return InMemoryVectorAdapter()
-        raise PermanentConfigurationError("PINECONE_API_KEY is required outside local development")
+        raise PermanentConfigurationError("PINECONE_API_KEY is required when VECTOR_STORE=pinecone")
     return PineconeAdapter(settings.pinecone_api_key, settings.pinecone_index_name, namespace=str(settings.app_env))
 
 

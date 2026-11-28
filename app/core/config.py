@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,6 +20,8 @@ class Settings(BaseSettings):
 
     pinecone_api_key: str | None = None
     pinecone_index_name: str = "research-paper-index"
+    vector_store: Literal["faiss", "pinecone"] | None = None
+    faiss_index_path: str = "storage/faiss/research-paper.index"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dimension: int = 384
 
