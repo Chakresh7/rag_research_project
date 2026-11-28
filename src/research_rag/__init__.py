@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from research-rag!")
+"""Research RAG ingestion package."""

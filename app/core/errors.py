@@ -1,0 +1,2 @@
+class PermanentConfigurationError(Exception):
+    pass

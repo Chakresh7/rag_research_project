@@ -8,3 +8,15 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+
+# Local runtime data
+*.db
+*.sqlite
+*.sqlite3
+storage/
+.pytest_cache/
