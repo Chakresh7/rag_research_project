@@ -135,16 +135,20 @@ def build_page_documents(
             table_asset_keys.append(table_key)
             sections.append(f"Table {table_index} (structured JSON):\n{table_json}")
 
-        for image_index, image in enumerate(page.images, start=1):
+        image_index = 0
+        for image in page.images:
             extension = "".join(
                 character for character in image.extension if character.isalnum()
             )[:8].lower() or "bin"
             content_type = mimetypes.guess_type(f"image.{extension}")[0]
             if not content_type or not content_type.startswith("image/"):
                 content_type = f"image/{extension}"
-            image_key = (
-                f"{asset_prefix}/page-{page.page_number}/image-{image_index}.{extension}"
-            )
+            if image.figure_number is not None:
+                asset_name = f"figure-{image.figure_number}.{extension}"
+            else:
+                image_index += 1
+                asset_name = f"image-{image_index}.{extension}"
+            image_key = f"{asset_prefix}/page-{page.page_number}/{asset_name}"
             storage.upload(image_key, image.data, content_type=content_type)
             if vision_adapter is None:
                 vision_adapter = get_vision_adapter()
