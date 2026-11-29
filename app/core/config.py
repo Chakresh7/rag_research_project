@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     aws_secret_access_key: str | None = None
     aws_endpoint_url: str | None = None
 
+    openai_api_key: str | None = None
+    openai_vision_model: str = "gpt-4o-mini"
+
     pinecone_api_key: str | None = None
     pinecone_index_name: str = "research-paper-index"
     vector_store: Literal["faiss", "pinecone"] | None = None

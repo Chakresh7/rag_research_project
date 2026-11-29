@@ -14,6 +14,9 @@ class StorageAdapter(ABC):
     @abstractmethod
     def delete(self, key: str) -> None: ...
 
+    @abstractmethod
+    def delete_prefix(self, prefix: str) -> None: ...
+
 
 class LocalStorageAdapter(StorageAdapter):
     def __init__(self, root: str = "./storage") -> None:
@@ -39,6 +42,19 @@ class LocalStorageAdapter(StorageAdapter):
         if path.exists():
             path.unlink()
 
+    def delete_prefix(self, prefix: str) -> None:
+        directory = self._path(prefix.rstrip("/"))
+        if not directory.exists():
+            return
+        if not directory.is_dir():
+            raise ValueError("Storage prefix does not identify a directory")
+        for path in sorted(directory.rglob("*"), reverse=True):
+            if path.is_file() or path.is_symlink():
+                path.unlink()
+            elif path.is_dir():
+                path.rmdir()
+        directory.rmdir()
+
 
 class S3StorageAdapter(StorageAdapter):
     def __init__(self, bucket: str, region: str, access_key: str | None = None,
@@ -58,6 +74,22 @@ class S3StorageAdapter(StorageAdapter):
 
     def delete(self, key: str) -> None:
         self.client.delete_object(Bucket=self.bucket, Key=key)
+
+    def delete_prefix(self, prefix: str) -> None:
+        paginator = self.client.get_paginator("list_objects_v2")
+        for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):
+            objects = [{"Key": item["Key"]} for item in page.get("Contents", [])]
+            if not objects:
+                continue
+            response = self.client.delete_objects(
+                Bucket=self.bucket,
+                Delete={"Objects": objects, "Quiet": True},
+            )
+            errors = response.get("Errors", [])
+            if errors:
+                raise RuntimeError(
+                    f"Failed to delete {len(errors)} objects under storage prefix"
+                )
 
 
 def get_storage() -> StorageAdapter:
