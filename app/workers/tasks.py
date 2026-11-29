@@ -204,7 +204,12 @@ def delete_document(document_id: str, user_id: str | None = None) -> dict[str, A
             session.add(current)
             session.commit()
     if not s3_deleted:
-        storage.delete(storage_key)
+        prefix = (
+            f"{storage_key.rsplit('/', 1)[0]}/"
+            if "/" in storage_key
+            else storage_key
+        )
+        storage.delete_prefix(prefix)
         with Session(engine) as session:
             current = session.get(Document, UUID(document_id))
             current.s3_deleted = True

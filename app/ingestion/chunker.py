@@ -20,16 +20,20 @@ def chunk_documents(
     for document in documents:
         page_number = int(document.metadata.get("page_number", 1))
         for piece in splitter.split_text(document.page_content):
+            metadata = {
+                "document_id": document_id,
+                "filename": filename,
+                "page_number": page_number,
+                "chunk_index": len(chunks),
+                "category": "research_paper",
+            }
+            for key in ("table_asset_keys", "image_asset_keys", "image_summaries"):
+                if key in document.metadata:
+                    metadata[key] = document.metadata[key]
             chunks.append(
                 {
                     "text": piece,
-                    "metadata": {
-                        "document_id": document_id,
-                        "filename": filename,
-                        "page_number": page_number,
-                        "chunk_index": len(chunks),
-                        "category": "research_paper",
-                    },
+                    "metadata": metadata,
                 }
             )
     return chunks

@@ -36,6 +36,8 @@ The local configuration stores PDFs in private local file storage and vectors in
 Install the real BGE embedding runtime with `uv sync --extra dev --extra embeddings`; deploy with `APP_ENV` set to a non-local value to use it instead of the deterministic local adapter.
 FAISS normalizes vectors and uses inner product for cosine similarity. Its index and metadata are stored together locally. The Pinecone index must already exist with the configured embedding dimension and cosine metric.
 
+PDF ingestion preserves page-level text and extracts tables as JSON and embedded images as separate assets under the document's storage prefix. Tables and image descriptions are added to searchable page text, while asset keys and image summaries are retained in vector metadata. Pages containing images require `OPENAI_API_KEY`; `OPENAI_VISION_MODEL` defaults to `gpt-4o-mini`. Image content is sent to OpenAI for descriptions. Deleting a document removes its original PDF and all derived page assets.
+
 ## API
 
 - `POST /api/v1/documents/upload`

@@ -1,19 +1,46 @@
-from langchain_core.documents import Document
-from langchain_community.document_loaders import PyMuPDFLoader
+from dataclasses import dataclass
+from typing import Any
+
+import pymupdf
 
 
-def load_pdf_pages(path: str) -> list[Document]:
-    loader = PyMuPDFLoader(path)
-    documents = loader.load()
-    normalized: list[Document] = []
-    for document in documents:
-        metadata = dict(document.metadata)
-        page_number = metadata.get("page")
-        if page_number is None:
-            page_number = metadata.get("page_number")
-        if page_number is not None:
-            metadata["page_number"] = int(page_number) + 1
-        else:
-            metadata["page_number"] = len(normalized) + 1
-        normalized.append(type(document)(page_content=document.page_content, metadata=metadata))
-    return normalized
+@dataclass(frozen=True)
+class PDFImage:
+    data: bytes
+    extension: str
+
+
+@dataclass(frozen=True)
+class PDFPage:
+    page_number: int
+    text: str
+    tables: list[dict[str, Any]]
+    images: list[PDFImage]
+
+
+def load_pdf_pages(path: str) -> list[PDFPage]:
+    pages: list[PDFPage] = []
+    with pymupdf.open(path) as pdf:
+        for page_number, page in enumerate(pdf, start=1):
+            page_text = page.get_text("text")
+            tables = [
+                {"rows": table.extract()}
+                for table in page.find_tables().tables
+            ]
+            images: list[PDFImage] = []
+            seen_images: set[bytes] = set()
+            for block in page.get_text("dict")["blocks"]:
+                if block.get("type") != 1:
+                    continue
+                image_data = block.get("image")
+                if not image_data or image_data in seen_images:
+                    continue
+                seen_images.add(image_data)
+                images.append(
+                    PDFImage(
+                        data=image_data,
+                        extension=str(block.get("ext", "png")).lower(),
+                    )
+                )
+            pages.append(PDFPage(page_number, page_text, tables, images))
+    return pages
