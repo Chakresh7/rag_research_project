@@ -3,10 +3,11 @@ import base64
 import sys
 from types import SimpleNamespace
 
+import pymupdf
 from langchain_core.documents import Document
 
 from app.ingestion.chunker import chunk_documents
-from app.ingestion.pdf_loader import PDFImage, PDFPage
+from app.ingestion.pdf_loader import PDFImage, PDFPage, load_pdf_pages
 from app.ingestion.pipeline import build_page_documents
 from app.ingestion.text_cleaner import clean_text
 from app.ingestion.vision_service import OpenAIVisionAdapter
@@ -115,6 +116,64 @@ def test_load_pdf_pages_extracts_tables_and_image_blocks(monkeypatch):
             images=[PDFImage(b"image-bytes", "png")],
         )
     ]
+
+
+def test_load_pdf_pages_renders_vector_figures_with_their_caption(tmp_path):
+    source = pymupdf.open()
+    page = source.new_page(width=400, height=500)
+    page.draw_rect(
+        pymupdf.Rect(100, 100, 300, 250),
+        color=(0, 0, 0),
+        fill=(0.2, 0.6, 0.9),
+    )
+    page.insert_text((100, 280), "Figure 1: A vector chart.", fontsize=12)
+    pdf_path = tmp_path / "vector-figure.pdf"
+    source.save(pdf_path)
+    source.close()
+
+    [loaded_page] = load_pdf_pages(str(pdf_path))
+
+    assert len(loaded_page.images) == 1
+    figure = loaded_page.images[0]
+    assert figure.figure_number == 1
+    assert figure.extension == "png"
+    rendered = pymupdf.open(stream=figure.data, filetype="png")
+    assert 250 < rendered[0].rect.width < 400
+    assert 200 < rendered[0].rect.height < 500
+
+
+def test_figure_assets_keep_the_pdf_figure_number():
+    class MemoryStorage:
+        def __init__(self):
+            self.objects = {}
+
+        def upload(self, key, data, content_type="application/pdf"):
+            self.objects[key] = (data, content_type)
+
+    class FakeVision:
+        def describe_image(self, image, content_type):
+            assert image == b"rendered-figure"
+            assert content_type == "image/png"
+            return "A vector chart."
+
+    storage = MemoryStorage()
+    documents = build_page_documents(
+        [
+            PDFPage(
+                page_number=2,
+                text="Results.",
+                tables=[],
+                images=[PDFImage(b"rendered-figure", "png", figure_number=3)],
+            )
+        ],
+        storage,
+        "documents/user/doc/assets",
+        FakeVision(),
+    )
+
+    figure_key = "documents/user/doc/assets/page-2/figure-3.png"
+    assert storage.objects[figure_key] == (b"rendered-figure", "image/png")
+    assert documents[0].metadata["image_asset_keys"] == [figure_key]
 
 
 def test_local_storage_deletes_only_the_requested_prefix(tmp_path):
